@@ -20,7 +20,7 @@ import { fileURLToPath } from "node:url";
 import { fetchAllContents } from "./lib/microcms.mjs";
 import { render } from "./lib/render.mjs";
 import { escapeHtml } from "./lib/html.mjs";
-import { cropImage, resizeImage, youTubeEmbedUrl } from "./lib/image.mjs";
+import { cropImage, resizeImage, videoEmbedUrl } from "./lib/image.mjs";
 import { replaceMarker, replaceKeyedMarkers } from "./lib/markers.mjs";
 import { DEFAULT_OG_IMAGE, buildDescription, renderHead } from "./lib/seo.mjs";
 
@@ -159,7 +159,7 @@ function renderCardMeta(work, indent) {
 function renderWorkCard(work, eager) {
   const thumb = cropImage(work.thumbnail, 800, 600) || "../images/logo-icon-blue.png";
   const serviceId = work.service && work.service.id ? work.service.id : "";
-  return `      <a href="${work.id}.html" class="work-card" data-service="${serviceId}" data-order="${work.order ?? 0}">
+  return `      <a href="${work.id}.html" class="work-card" data-service="${serviceId}" data-order="${Number(work.order) || 0}">
         <div class="work-card__thumb-wrap">
           <img src="${thumb}" alt="${escapeHtml(work.title)}" class="work-card__thumb" width="800" height="600" ${eager ? "" : 'loading="lazy"'}>
         </div>
@@ -241,11 +241,10 @@ ${[prevLink, nextLink].filter(Boolean).join("\n")}
     </div>`;
 }
 
-function renderVideoBlock(videoUrl) {
-  const embedUrl = youTubeEmbedUrl(videoUrl);
-  if (!embedUrl) return "";
+function renderVideoBlock(embed, title) {
+  if (!embed) return "";
   return `    <div class="work-video">
-      <iframe src="${embedUrl}" title="video" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe>
+      <iframe src="${embed.src}" title="${escapeHtml(title)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe>
     </div>`;
 }
 
@@ -323,6 +322,14 @@ async function buildWorksDetail(works, serviceMap, template) {
     const prevLink = renderPagerLink(prevWork, "前の案件", "work-pager__link--prev");
     const nextLink = renderPagerLink(nextWork, "次の案件", "work-pager__link--next");
 
+    // 対応外の形式だと黙って非表示になってしまうため、警告を出して気づけるようにする
+    const videoEmbed = videoEmbedUrl(work.videoUrl);
+    if (work.videoUrl && !videoEmbed) {
+      console.warn(
+        `[build-works] 動画URLの形式に対応していません（${work.title}）: ${work.videoUrl}`
+      );
+    }
+
     const html = render(template, {
       head: renderHead({
         // ご指定の「案件名 | 実績 | 株式会社Tether Light」の形式にする
@@ -331,12 +338,13 @@ async function buildWorksDetail(works, serviceMap, template) {
         path: relPath,
         ogType: "article",
         ogImage,
+        embeds: videoEmbed ? { frameSrc: [videoEmbed.origin] } : undefined,
       }),
       title: escapeHtml(work.title),
       serviceId: sid === "__none__" ? "" : sid,
       metaBlock: renderMetaBlock({ categoryLabel, client: work.client, year: work.year }),
       descriptionBlock: renderDescriptionBlock(work.description),
-      videoBlock: renderVideoBlock(work.videoUrl),
+      videoBlock: renderVideoBlock(videoEmbed, work.title),
       galleryBlock: renderGalleryBlock(galleryHtml),
       relatedHtml: renderRelated(related),
       pagerBlock: renderPagerBlock(prevLink, nextLink),

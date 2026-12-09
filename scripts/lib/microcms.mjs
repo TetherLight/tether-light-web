@@ -51,6 +51,12 @@ export async function fetchAllContents(endpoint, options = {}) {
     }
 
     const data = await res.json();
+    // コンテンツIDはファイル名やHTML属性にそのまま使うため、想定外の文字があれば止める
+    for (const content of data.contents) {
+      if (!/^[\w-]+$/.test(content.id)) {
+        throw new Error(`microCMSのコンテンツIDに使えない文字が含まれています [${endpoint}]: ${content.id}`);
+      }
+    }
     all = all.concat(data.contents);
     totalCount = data.totalCount;
     offset += limit;

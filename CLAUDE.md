@@ -16,6 +16,7 @@ index.html contact.html thanks.html   静的ページ（ソース）
 css/style.css                          サイト全体のCSS（1ファイル）
 js/script.js                           ナビ・スクロール演出など全ページ共通
 js/works.js                            実績一覧の絞り込み
+js/contact.js                          お問い合わせフォームの送信処理
 news/ works/                           ソース側のサンプルHTML。本番の中身はビルドで再生成される
 templates/                             microCMSの内容を流し込む雛形（news/works の一覧・詳細）
 scripts/                               ビルドスクリプト一式
@@ -77,6 +78,10 @@ microCMS からの `repository_dispatch` (`microcms-publish`) で発火し、ビ
   Mac で表示確認だけしたい場合は、`css/` や `index.html` の変更を `dist/` 側にも
   手でコピーする必要がある（`dist/index.html` はビルド済みの `<head>` を持つため、
   ソースの `index.html` で丸ごと上書きしないこと）。
+- **CSPをmetaタグで全ページに指定している（`scripts/lib/seo.mjs`）。** インラインスクリプトは動かないので、
+  JSは必ず別ファイルにする。外部のスクリプト・iframe・画像・フォーム送信先を増やすときはCSPにも追加する。
+- **ニュース本文はビルド時に許可リストで無害化している（`scripts/lib/sanitize.mjs`）。** 新しい埋め込みサービスを
+  使うと取り除かれ、ビルドログに警告が出る。使う場合は sanitize とCSPの両方に追加する。
 - コード内のコメントは日本語で書く。既存コードがすべてそうなっている。
 - CSSは変数（`--color-*` など）を `:root` に定義して使う。値のベタ書きは避ける。色の一覧は `design-spec.md` にある。
 - ブレークポイントは `1024px` / `860px` / `480px` の3段階。

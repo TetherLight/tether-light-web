@@ -89,6 +89,7 @@
         <select class="form-select" id="category" name="category" required>
           <option value="" disabled selected>選択してください</option>
           <option value="撮影のご依頼">撮影のご依頼</option>
+          <option value="採用動画のご相談">採用動画のご相談</option>
           <option value="動画制作のご依頼">動画制作のご依頼</option>
           <option value="お見積もり">お見積もり</option>
           <option value="その他">その他</option>
@@ -143,21 +144,6 @@
 </footer>
 
 <script src="js/script.js"></script>
-<script>
-  document.getElementById("formNext").value =
-    window.location.origin + window.location.pathname.replace(/contact\.html$/, "thanks.html");
-
-  var categorySelect = document.getElementById("category");
-  var subjectField = document.getElementById("formSubject");
-  categorySelect.addEventListener("change", function () {
-    subjectField.value = "Webサイトお問い合わせ（" + categorySelect.value + "）";
-  });
-
-  document.getElementById("contactForm").addEventListener("submit", function () {
-    var btn = document.getElementById("submitBtn");
-    btn.disabled = true;
-    btn.textContent = "送信中...";
-  });
-</script>
+<script src="js/contact.js"></script>
 </body>
 </html>

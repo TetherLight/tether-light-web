@@ -49,6 +49,29 @@ const FAVICON_TAGS = `<link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="/images/favicon/apple-touch-icon.png">`;
 
 /**
+ * Content-Security-Policy の値を組み立てる。
+ * GitHub Pages ではレスポンスヘッダを設定できないため、metaタグで指定する。
+ * metaタグでは frame-ancestors を指定できない（ヘッダ専用のディレクティブ）。
+ * style-src の 'unsafe-inline' は、HTMLと本文の style 属性が使えなくなるため外せない。
+ *
+ * @param {{ scriptSrc?: string[], frameSrc?: string[] }} [embeds] そのページだけで許可する埋め込み元
+ */
+function buildCsp({ scriptSrc = [], frameSrc = [] } = {}) {
+  return [
+    "default-src 'self'",
+    ["script-src 'self'", ...scriptSrc].join(" "),
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com",
+    "img-src 'self' data: https://images.microcms-assets.io",
+    `frame-src ${frameSrc.length > 0 ? frameSrc.join(" ") : "'none'"}`,
+    "object-src 'none'",
+    "base-uri 'self'",
+    // Formspreeは送信後に thanks.html へリダイレクトするため 'self' も必要
+    "form-action 'self' https://formspree.io",
+  ].join("; ");
+}
+
+/**
  * head に差し込むメタ情報一式を組み立てる。
  *
  * @param {object} options
@@ -60,6 +83,7 @@ const FAVICON_TAGS = `<link rel="icon" href="/favicon.ico" sizes="any">
  * @param {string} [options.ogImage]   省略時は共通OGP画像
  * @param {boolean} [options.noindex]  検索結果に出したくないページで true
  * @param {string} [options.extraHead] JSON-LD など、追加で入れたいタグ
+ * @param {{ scriptSrc?: string[], frameSrc?: string[] }} [options.embeds] CSPで追加許可する埋め込み元
  * @returns {string}
  */
 export function renderHead({
@@ -71,12 +95,16 @@ export function renderHead({
   ogImage,
   noindex = false,
   extraHead = "",
+  embeds,
 }) {
   const fullTitle = fullTitleOverride || (title ? `${title} | ${SITE_NAME}` : SITE_NAME);
   const url = absoluteUrl(path);
   const image = ogImage || DEFAULT_OG_IMAGE;
 
   const lines = [
+    // CSPはこれより後に読み込むリソースにしか効かないため、head の先頭に置く
+    `<meta http-equiv="Content-Security-Policy" content="${escapeHtml(buildCsp(embeds))}">`,
+    `<meta name="referrer" content="strict-origin-when-cross-origin">`,
     `<title>${escapeHtml(fullTitle)}</title>`,
     `<meta name="description" content="${escapeHtml(description)}">`,
     `<link rel="canonical" href="${escapeHtml(url)}">`,

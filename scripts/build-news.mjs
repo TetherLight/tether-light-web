@@ -14,8 +14,9 @@ import { fileURLToPath } from "node:url";
 
 import { fetchAllContents, getSiteUrl } from "./lib/microcms.mjs";
 import { render } from "./lib/render.mjs";
-import { escapeHtml } from "./lib/html.mjs";
+import { escapeHtml, jsonForScript } from "./lib/html.mjs";
 import { cropImage, resizeImage } from "./lib/image.mjs";
+import { IFRAMELY_SCRIPT_URL, sanitizeRichText } from "./lib/sanitize.mjs";
 import {
   DEFAULT_OG_IMAGE,
   SITE_NAME,
@@ -137,7 +138,14 @@ async function buildDetailPages(articles, template) {
       ? `    <img src="${detailImage.url}" alt="${escapeHtml(article.title)}" class="article__thumb" width="${detailImage.width}" height="${detailImage.height}">`
       : "";
 
-    const jsonLd = JSON.stringify({
+    const body = sanitizeRichText(article.body);
+    if (body.removed.length > 0) {
+      console.warn(
+        `[build-news] ${article.id}: 本文から許可されていない要素を取り除きました: ${[...new Set(body.removed)].join(", ")}`
+      );
+    }
+
+    const jsonLd = jsonForScript({
       "@context": "https://schema.org",
       "@type": "NewsArticle",
       headline: article.title,
@@ -161,13 +169,16 @@ async function buildDetailPages(articles, template) {
         ogType: "article",
         ogImage,
         extraHead: `<script type="application/ld+json">\n${jsonLd}\n</script>`,
+        embeds: body.usesIframely
+          ? { scriptSrc: [new URL(IFRAMELY_SCRIPT_URL).origin], frameSrc: [new URL(IFRAMELY_SCRIPT_URL).origin] }
+          : undefined,
       }),
       title: escapeHtml(article.title),
       category: escapeHtml(article.category || ""),
       dateFormatted: formatDate(article.publishDate),
       dateISO: article.publishDate,
       thumbnailBlock,
-      bodyHtml: article.body || "",
+      bodyHtml: body.html,
     });
 
     await writeFile(path.join(DIST, "news", `${article.id}.html`), html, "utf-8");

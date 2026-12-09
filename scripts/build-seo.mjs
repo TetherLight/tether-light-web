@@ -1,4 +1,4 @@
-// 静的ページ（index / contact / thanks）のheadを、SEOメタ情報一式に差し替える。
+// 静的ページ（index / recruit / contact / thanks）のheadを、SEOメタ情報一式に差し替える。
 // テンプレート由来のページ（news / works）は各ビルドスクリプト側で組み立てるため、ここでは扱わない。
 
 import { readFile, writeFile } from "node:fs/promises";

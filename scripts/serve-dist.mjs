@@ -5,6 +5,8 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "dist");
 const PORT = process.env.PORT ? Number(process.env.PORT) : 8080;
+// 既定では自分のPCからのみ接続できる。スマホ実機などで確認するときは HOST=0.0.0.0 を指定する。
+const HOST = process.env.HOST || "127.0.0.1";
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -22,9 +24,15 @@ const MIME = {
 };
 
 async function resolveFile(urlPath) {
-  const decoded = decodeURIComponent(urlPath.split("?")[0]);
+  let decoded;
+  try {
+    decoded = decodeURIComponent(urlPath.split("?")[0]);
+  } catch {
+    return null; // %E3 のような不正なURLでサーバーが落ちないようにする
+  }
   let filePath = path.join(ROOT, decoded);
-  if (!filePath.startsWith(ROOT)) {
+  // 末尾に区切り文字を付けて比較する（dist-old のような隣のフォルダを通さないため）
+  if (filePath !== ROOT && !filePath.startsWith(ROOT + path.sep)) {
     return null;
   }
   try {
@@ -54,6 +62,6 @@ createServer(async (req, res) => {
   const body = await readFile(filePath);
   res.writeHead(200, { "Content-Type": MIME[ext] || "application/octet-stream" });
   res.end(body);
-}).listen(PORT, () => {
-  console.log(`Serving dist/ at http://localhost:${PORT}`);
+}).listen(PORT, HOST, () => {
+  console.log(`Serving dist/ at http://${HOST}:${PORT}`);
 });

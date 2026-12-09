@@ -997,6 +997,21 @@ ul {
   color: var(--color-white);
 }
 
+/* 実績一覧は「写真」「動画」のセクションに分けて縦に並べる */
+.works-section + .works-section {
+  margin-top: 88px;
+}
+
+/* セクション名はグリッドの左上に置く */
+.works-section__label {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding-bottom: 12px;
+  margin-bottom: 32px;
+  border-bottom: 1px solid var(--color-border);
+}
+
 .works-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -1010,11 +1025,42 @@ ul {
 }
 
 .work-card__thumb-wrap {
+  position: relative;
   aspect-ratio: 4 / 3;
   border-radius: 14px;
   overflow: hidden;
   background: var(--color-gray-light);
   margin-bottom: 16px;
+}
+
+/* 動画案件のサムネイルに重ねる再生マーク（円＋三角形をCSSで描く） */
+.work-card__play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 52px;
+  height: 52px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.45);
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  transition: background var(--transition);
+}
+
+.work-card__play::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  /* 三角形の重心を中心に合わせるため、左右で寄せ量を変える */
+  transform: translate(-40%, -50%);
+  border-style: solid;
+  border-width: 9px 0 9px 15px;
+  border-color: transparent transparent transparent var(--color-white);
+}
+
+.work-card:hover .work-card__play {
+  background: rgba(0, 0, 0, 0.65);
 }
 
 .work-card__thumb {

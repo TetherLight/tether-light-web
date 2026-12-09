@@ -41,7 +41,8 @@ function shuffle(array) {
 }
 
 function renderSlidesInner(worksForService) {
-  const photos = shuffle(worksForService.filter((w) => w.thumbnail));
+  // 動画案件のサムネイルは静止画で写真の実績と紛らわしいため、スライドショーには含めない
+  const photos = shuffle(worksForService.filter((w) => w.thumbnail && !w.videoUrl));
   if (photos.length === 0) return null;
 
   return photos
@@ -130,27 +131,46 @@ async function patchWorksNavEverywhere(works) {
 
 // ---- 実績一覧ページ ----
 
-function renderTab(media, label, isActive) {
-  return `      <button type="button" class="works-tabs__item${isActive ? " is-active" : ""}" data-media="${media}">${escapeHtml(label)}</button>`;
-}
-
 /**
- * 写真・動画の絞り込みタブ。動画の有無は videoUrl で判定する。
- * 片方しか無いときは絞り込む意味がないので、タブ自体を出さない。
+ * 実績一覧を「写真」「動画」の2セクションに分けて組み立てる。
+ * 動画かどうかは videoUrl の有無で判定する。
+ * 該当が0件の区分はセクションごと出さない。
  */
-function renderTabsBlock(works) {
-  const videoCount = works.filter((w) => w.videoUrl).length;
-  if (videoCount === 0 || videoCount === works.length) return "";
+function renderSections(works) {
+  const groups = [
+    { media: "photo", label: "写真", items: works.filter((w) => !w.videoUrl) },
+    { media: "video", label: "動画", items: works.filter((w) => w.videoUrl) },
+  ];
 
-  const tabsHtml = [
-    renderTab("all", "すべて", true),
-    renderTab("photo", "写真", false),
-    renderTab("video", "動画", false),
-  ].join("\n");
+  let eagerUsed = false;
+  return groups
+    .filter((g) => g.items.length > 0)
+    .map((g) => {
+      // 最初に現れるカードだけ先に読み込み、以降は遅延読み込みにする
+      const cards = g.items
+        .map((w, i) => {
+          const eager = !eagerUsed && i === 0;
+          if (eager) eagerUsed = true;
+          return renderWorkCard(w, eager);
+        })
+        .join("\n");
 
-  return `    <div class="works-tabs" id="worksTabs" data-animate>
-${tabsHtml}
-    </div>`;
+      return `    <section class="works-section" data-media="${g.media}" data-animate>
+      <p class="works-section__label">${escapeHtml(g.label)}</p>
+
+      <div class="works-grid">
+${cards}
+      </div>
+
+      <p class="works-empty" hidden>該当する実績はありません。</p>
+
+      <div class="works-footer">
+        <p class="works-count"></p>
+        <button class="works-loadmore" type="button">もっと見る</button>
+      </div>
+    </section>`;
+    })
+    .join("\n\n");
 }
 
 // カードのメタ欄も、値のある項目だけを出力する（空の span で余白が空くのを防ぐ）。
@@ -166,17 +186,20 @@ function renderWorkCard(work, eager) {
   const thumb = cropImage(work.thumbnail, 800, 600) || "../images/logo-icon-blue.png";
   const serviceId = work.service && work.service.id ? work.service.id : "";
   const media = work.videoUrl ? "video" : "photo";
+  // 動画はサムネイルが静止画で写真と見分けがつかないため、再生マークを重ねる
+  const playMark = work.videoUrl
+    ? `\n          <span class="work-card__play" aria-hidden="true"></span>`
+    : "";
   return `      <a href="${work.id}.html" class="work-card" data-service="${serviceId}" data-media="${media}" data-order="${Number(work.order) || 0}">
         <div class="work-card__thumb-wrap">
-          <img src="${thumb}" alt="${escapeHtml(work.title)}" class="work-card__thumb" width="800" height="600" ${eager ? "" : 'loading="lazy"'}>
+          <img src="${thumb}" alt="${escapeHtml(work.title)}" class="work-card__thumb" width="800" height="600" ${eager ? "" : 'loading="lazy"'}>${playMark}
         </div>
         <p class="work-card__title">${escapeHtml(work.title)}</p>${renderCardMeta(work, "        ")}
       </a>`;
 }
 
 async function buildWorksList(works) {
-  const tabsBlock = renderTabsBlock(works);
-  const cardsHtml = works.map((w, i) => renderWorkCard(w, i === 0)).join("\n");
+  const sectionsHtml = renderSections(works);
 
   const template = await readFile(path.join(ROOT, "templates", "works-list.html"), "utf-8");
   const html = render(template, {
@@ -186,8 +209,7 @@ async function buildWorksList(works) {
         "株式会社Tether Lightの撮影実績一覧です。新潟での商品撮影、イベント撮影、企業PR動画、ビジネスポートレートなど、これまで手がけた案件をご紹介します。",
       path: "works/index.html",
     }),
-    tabsBlock,
-    cardsHtml,
+    sectionsHtml,
   });
 
   await mkdir(path.join(DIST, "works"), { recursive: true });

@@ -4,94 +4,57 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 // ============================================
-// 実績一覧ページ（タブ絞り込み・もっと見る）
+// 実績一覧ページ（写真・動画セクションごとの「もっと見る」）
 // ============================================
 function initWorksList() {
-  const grid = document.getElementById("worksGrid");
-  if (!grid) return; // このページには一覧が無い
-
-  // タブ（写真と動画の両方があるときだけビルド時に出力される）が無い場合は
-  // 常に「すべて」表示として振る舞う。
-  const tabsWrap = document.getElementById("worksTabs");
-  const cards = Array.from(grid.querySelectorAll(".work-card"));
-  const tabs = tabsWrap ? Array.from(tabsWrap.querySelectorAll(".works-tabs__item")) : [];
-  const emptyMessage = document.getElementById("worksEmpty");
-  const countLabel = document.getElementById("worksCount");
-  const loadMoreBtn = document.getElementById("worksLoadMore");
+  const sections = Array.from(document.querySelectorAll(".works-section"));
+  if (sections.length === 0) return; // このページには一覧が無い
 
   const PAGE_SIZE = 12;
-  // 事業カテゴリはタブを持たず、トップページからの ?service= リンクでのみ絞り込む。
-  // タブで切り替えるのは写真・動画の区分（?media=）。両者は併用できる。
-  let currentService = "all";
-  let currentMedia = "all";
-  let shownCount = PAGE_SIZE;
 
-  function matchesCurrentFilters(card) {
-    const serviceOk = currentService === "all" || card.dataset.service === currentService;
-    const mediaOk = currentMedia === "all" || card.dataset.media === currentMedia;
-    return serviceOk && mediaOk;
-  }
+  // 事業カテゴリはトップページからの ?service= リンクでのみ絞り込む。
+  // 該当するカードが1枚も無いパラメータは無視して、全件表示に戻す。
+  const requestedService = new URL(window.location.href).searchParams.get("service");
+  const allCards = Array.from(document.querySelectorAll(".work-card"));
+  const currentService =
+    requestedService && allCards.some((card) => card.dataset.service === requestedService)
+      ? requestedService
+      : "all";
 
-  function applyFilter() {
-    const matching = cards.filter(matchesCurrentFilters);
+  sections.forEach((section) => {
+    const cards = Array.from(section.querySelectorAll(".work-card"));
+    const emptyMessage = section.querySelector(".works-empty");
+    const countLabel = section.querySelector(".works-count");
+    const loadMoreBtn = section.querySelector(".works-loadmore");
 
-    cards.forEach((card) => {
-      card.style.display = "none";
-    });
-    matching.slice(0, shownCount).forEach((card) => {
-      card.style.display = "";
-    });
+    const matching = cards.filter(
+      (card) => currentService === "all" || card.dataset.service === currentService
+    );
+    let shownCount = PAGE_SIZE;
 
-    emptyMessage.hidden = matching.length > 0;
+    function applyFilter() {
+      cards.forEach((card) => {
+        card.style.display = "none";
+      });
+      matching.slice(0, shownCount).forEach((card) => {
+        card.style.display = "";
+      });
 
-    const visibleCount = Math.min(shownCount, matching.length);
-    countLabel.textContent = matching.length > 0 ? `${visibleCount} / ${matching.length}件` : "";
+      emptyMessage.hidden = matching.length > 0;
 
-    loadMoreBtn.hidden = visibleCount >= matching.length;
-  }
+      const visibleCount = Math.min(shownCount, matching.length);
+      countLabel.textContent = matching.length > 0 ? `${visibleCount} / ${matching.length}件` : "";
 
-  function setActiveTab(media) {
-    tabs.forEach((tab) => {
-      tab.classList.toggle("is-active", tab.dataset.media === media);
-    });
-  }
-
-  function selectMedia(media, { updateUrl } = { updateUrl: true }) {
-    currentMedia = media;
-    shownCount = PAGE_SIZE;
-    setActiveTab(media);
-    applyFilter();
-
-    if (updateUrl) {
-      const url = new URL(window.location.href);
-      if (media === "all") {
-        url.searchParams.delete("media");
-      } else {
-        url.searchParams.set("media", media);
-      }
-      window.history.replaceState({}, "", url);
+      loadMoreBtn.hidden = visibleCount >= matching.length;
     }
-  }
 
-  tabs.forEach((tab) => {
-    tab.addEventListener("click", () => selectMedia(tab.dataset.media));
-  });
+    loadMoreBtn.addEventListener("click", () => {
+      shownCount += PAGE_SIZE;
+      applyFilter();
+    });
 
-  loadMoreBtn.addEventListener("click", () => {
-    shownCount += PAGE_SIZE;
     applyFilter();
   });
-
-  // 初期状態: URLの ?service= と ?media= を反映する
-  const params = new URL(window.location.href).searchParams;
-  const initialService = params.get("service");
-  if (initialService && cards.some((card) => card.dataset.service === initialService)) {
-    currentService = initialService;
-  }
-
-  const initialMedia = params.get("media");
-  const hasTab = initialMedia && tabs.some((tab) => tab.dataset.media === initialMedia);
-  selectMedia(hasTab ? initialMedia : "all", { updateUrl: false });
 }
 
 // ============================================

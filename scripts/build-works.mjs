@@ -130,16 +130,22 @@ async function patchWorksNavEverywhere(works) {
 
 // ---- 実績一覧ページ ----
 
-function renderTab(id, label, isActive) {
-  return `      <button type="button" class="works-tabs__item${isActive ? " is-active" : ""}" data-service="${id}">${escapeHtml(label)}</button>`;
+function renderTab(media, label, isActive) {
+  return `      <button type="button" class="works-tabs__item${isActive ? " is-active" : ""}" data-media="${media}">${escapeHtml(label)}</button>`;
 }
 
-function renderTabsBlock(services) {
-  if (services.length < 2) return ""; // カテゴリが1つ以下ならタブ自体を出さない
+/**
+ * 写真・動画の絞り込みタブ。動画の有無は videoUrl で判定する。
+ * 片方しか無いときは絞り込む意味がないので、タブ自体を出さない。
+ */
+function renderTabsBlock(works) {
+  const videoCount = works.filter((w) => w.videoUrl).length;
+  if (videoCount === 0 || videoCount === works.length) return "";
 
   const tabsHtml = [
     renderTab("all", "すべて", true),
-    ...services.map((s) => renderTab(s.id, s.title, false)),
+    renderTab("photo", "写真", false),
+    renderTab("video", "動画", false),
   ].join("\n");
 
   return `    <div class="works-tabs" id="worksTabs" data-animate>
@@ -159,7 +165,8 @@ function renderCardMeta(work, indent) {
 function renderWorkCard(work, eager) {
   const thumb = cropImage(work.thumbnail, 800, 600) || "../images/logo-icon-blue.png";
   const serviceId = work.service && work.service.id ? work.service.id : "";
-  return `      <a href="${work.id}.html" class="work-card" data-service="${serviceId}" data-order="${Number(work.order) || 0}">
+  const media = work.videoUrl ? "video" : "photo";
+  return `      <a href="${work.id}.html" class="work-card" data-service="${serviceId}" data-media="${media}" data-order="${Number(work.order) || 0}">
         <div class="work-card__thumb-wrap">
           <img src="${thumb}" alt="${escapeHtml(work.title)}" class="work-card__thumb" width="800" height="600" ${eager ? "" : 'loading="lazy"'}>
         </div>
@@ -167,8 +174,8 @@ function renderWorkCard(work, eager) {
       </a>`;
 }
 
-async function buildWorksList(services, works) {
-  const tabsBlock = renderTabsBlock(services);
+async function buildWorksList(works) {
+  const tabsBlock = renderTabsBlock(works);
   const cardsHtml = works.map((w, i) => renderWorkCard(w, i === 0)).join("\n");
 
   const template = await readFile(path.join(ROOT, "templates", "works-list.html"), "utf-8");
@@ -377,7 +384,7 @@ export async function buildWorks() {
   const serviceMap = new Map(services.map((s) => [s.id, s]));
 
   await patchTopPage(services, works);
-  await buildWorksList(services, works);
+  await buildWorksList(works);
 
   const detailTemplate = await readFile(path.join(ROOT, "templates", "works-detail.html"), "utf-8");
   await buildWorksDetail(works, serviceMap, detailTemplate);

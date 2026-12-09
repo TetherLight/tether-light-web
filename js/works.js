@@ -10,7 +10,7 @@ function initWorksList() {
   const grid = document.getElementById("worksGrid");
   if (!grid) return; // このページには一覧が無い
 
-  // タブ（カテゴリが2件以上のときだけビルド時に出力される）が無い場合は
+  // タブ（写真と動画の両方があるときだけビルド時に出力される）が無い場合は
   // 常に「すべて」表示として振る舞う。
   const tabsWrap = document.getElementById("worksTabs");
   const cards = Array.from(grid.querySelectorAll(".work-card"));
@@ -20,15 +20,20 @@ function initWorksList() {
   const loadMoreBtn = document.getElementById("worksLoadMore");
 
   const PAGE_SIZE = 12;
+  // 事業カテゴリはタブを持たず、トップページからの ?service= リンクでのみ絞り込む。
+  // タブで切り替えるのは写真・動画の区分（?media=）。両者は併用できる。
   let currentService = "all";
+  let currentMedia = "all";
   let shownCount = PAGE_SIZE;
 
-  function matchesCurrentService(card) {
-    return currentService === "all" || card.dataset.service === currentService;
+  function matchesCurrentFilters(card) {
+    const serviceOk = currentService === "all" || card.dataset.service === currentService;
+    const mediaOk = currentMedia === "all" || card.dataset.media === currentMedia;
+    return serviceOk && mediaOk;
   }
 
   function applyFilter() {
-    const matching = cards.filter(matchesCurrentService);
+    const matching = cards.filter(matchesCurrentFilters);
 
     cards.forEach((card) => {
       card.style.display = "none";
@@ -45,31 +50,31 @@ function initWorksList() {
     loadMoreBtn.hidden = visibleCount >= matching.length;
   }
 
-  function setActiveTab(serviceId) {
+  function setActiveTab(media) {
     tabs.forEach((tab) => {
-      tab.classList.toggle("is-active", tab.dataset.service === serviceId);
+      tab.classList.toggle("is-active", tab.dataset.media === media);
     });
   }
 
-  function selectService(serviceId, { updateUrl } = { updateUrl: true }) {
-    currentService = serviceId;
+  function selectMedia(media, { updateUrl } = { updateUrl: true }) {
+    currentMedia = media;
     shownCount = PAGE_SIZE;
-    setActiveTab(serviceId);
+    setActiveTab(media);
     applyFilter();
 
     if (updateUrl) {
       const url = new URL(window.location.href);
-      if (serviceId === "all") {
-        url.searchParams.delete("service");
+      if (media === "all") {
+        url.searchParams.delete("media");
       } else {
-        url.searchParams.set("service", serviceId);
+        url.searchParams.set("media", media);
       }
       window.history.replaceState({}, "", url);
     }
   }
 
   tabs.forEach((tab) => {
-    tab.addEventListener("click", () => selectService(tab.dataset.service));
+    tab.addEventListener("click", () => selectMedia(tab.dataset.media));
   });
 
   loadMoreBtn.addEventListener("click", () => {
@@ -77,10 +82,16 @@ function initWorksList() {
     applyFilter();
   });
 
-  // 初期状態: URLの ?service= を反映
-  const initialService = new URL(window.location.href).searchParams.get("service");
-  const hasTab = initialService && tabs.some((tab) => tab.dataset.service === initialService);
-  selectService(hasTab ? initialService : "all", { updateUrl: false });
+  // 初期状態: URLの ?service= と ?media= を反映する
+  const params = new URL(window.location.href).searchParams;
+  const initialService = params.get("service");
+  if (initialService && cards.some((card) => card.dataset.service === initialService)) {
+    currentService = initialService;
+  }
+
+  const initialMedia = params.get("media");
+  const hasTab = initialMedia && tabs.some((tab) => tab.dataset.media === initialMedia);
+  selectMedia(hasTab ? initialMedia : "all", { updateUrl: false });
 }
 
 // ============================================
